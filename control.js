@@ -20,7 +20,23 @@
     ["Le coiffeur confirme", () => T.receive("coiffure", W.ready.coiffure[0])],
     ["Jeanne appelle", () => T.ring("jeanne")],
     ["Un rappel de l’agenda", () => T.remind()],
-    ["Un numéro inconnu appelle", () => log(T.stranger())],
+  ];
+  // What the telephone understands by itself: each of these shows one of its ways of helping.
+  const UNDERSTOOD = [
+    ["La famille : 26 messages d’un coup", () => T.receive("famille", W.ready.famille[0])],
+    ["23 vœux de bonne année", () => T.wishes()],
+    ["Un colis arrive demain", () => T.receive("livraison", W.ready.livraison[0])],
+    ["Un inconnu a laissé un message", () => T.stranger()],
+    ["Catherine donne le numéro du plombier", () => T.receive("catherine", W.ready.catherine[2])],
+    ["Jeanne demande de sortir la tarte", () => T.receive("jeanne", W.ready.jeanne[3])],
+    ["Le rappel de la tarte sonne", () => T.remindAsked()],
+    ["Alain, de la chorale, appelle", () => T.ring("alain")],
+  ];
+  // What she may ask: touching one makes her say it, at « Demander ».
+  const ASKS = [
+    "Qu’est-ce que Gilbert m’a dit ?", "Retrouve la recette de Monique", "Où sont les clés de la cave ?", "Retenez que mes lunettes sont dans l’entrée",
+    "Envoie à Monique la photo du chat", "Montre-moi les photos du jardin", "Cherche la dame de la chorale", "Appelle le fleuriste de la place",
+    "Mets la chanson de Trenet sur la mer", "C’est quand, la coiffure ?", "Qu’est-ce que je ne dois pas oublier ?",
   ];
   const dayChoices = () => ["Aujourd’hui", "Demain", ...[2, 3, 4, 5, 6, 7].map((n) => { const d = W.at(n); return `${W.DAYS[d.getDay()]} ${d.getDate()}`; })];
 
@@ -31,6 +47,12 @@
 
     <h3>En un geste</h3>
     <div class="chips">${IN_ONE.map(([label], i) => `<button class="btn" data-d="one" data-i="${i}">${esc(label)}</button>`).join("")}</div>
+
+    <h3>Ce que le téléphone comprend seul</h3>
+    <div class="chips">${UNDERSTOOD.map(([label], i) => `<button class="btn" data-d="understood" data-i="${i}">${esc(label)}</button>`).join("")}</div>
+
+    <h3>Ce qu’elle peut lui demander</h3>
+    <div class="chips">${ASKS.map((s, i) => `<button class="btn" data-d="asks" data-i="${i}">${esc(s)}</button>`).join("")}</div>
 
     <h3>De la part de qui</h3>
     <input type="text" id="d-find" placeholder="Chercher parmi ses ${W.people.length} contacts" autocomplete="off">
@@ -55,7 +77,7 @@
     <label for="d-voices">Le son</label>
     <select id="d-voices"><option value="all">Voix enregistrées, sinon celle du navigateur</option><option value="browser">Voix du navigateur seulement</option><option value="mute">Muet</option></select>
     <label for="d-answer">Quand c’est elle qui appelle</label>
-    <select id="d-answer"><option value="auto">Répondent : Catherine, Gilbert, Monique, Jeanne, Simon</option><option value="yes">Tout le monde répond</option><option value="no">Personne ne répond</option></select>
+    <select id="d-answer"><option value="auto">Répondent : Catherine, Gilbert, Monique, Jeanne, Simon, les commerces</option><option value="yes">Tout le monde répond</option><option value="no">Personne ne répond</option></select>
     <button class="btn wide" data-d="reset">Tout recommencer</button>
     <p class="foot">Pour montrer le téléphone seul, sans cette régie : ajoutez <b>?regie=0</b> à l’adresse.</p>`;
 
@@ -71,7 +93,7 @@
 
   function drawWho() {
     const p = who(cur);
-    $(".who").innerHTML = `${face(p)}<div><b>${esc(p.name)}</b><span>${esc(p.rel || (p.g === "s" ? "un commerce, un service" : "dans son carnet"))}${p.photo ? "" : " · sans photo"}</span></div>`;
+    $(".who").innerHTML = `${face(p)}<div><b>${esc(p.name)}</b><span>${esc(p.rel || (p.g === "s" ? "un commerce, un service" : "dans son carnet"))}${p.photo || p.members ? "" : " · sans photo"}</span></div>`;
   }
   function drawFound() {
     const q = plain($("#d-find").value);
@@ -85,7 +107,7 @@
     const pane = $(".pane");
     if (tab === "message") {
       pane.innerHTML = `
-        ${ready.length ? `<label>Messages prêts de ${esc(p.name)} (voix enregistrée)</label><div class="chips">${ready.map((r, i) => `<button class="btn" data-d="ready" data-i="${i}">${esc(r.label)}</button>`).join("")}</div>` : ""}
+        ${ready.length ? `<label>Messages prêts de ${esc(p.name)}</label><div class="chips">${ready.map((r, i) => `<button class="btn" data-d="ready" data-i="${i}">${esc(r.label)}</button>`).join("")}</div>` : ""}
         <label for="d-text">${ready.length ? "Ou écrivez" : "Écrivez"} le message. Une ligne par message : plusieurs lignes arrivent ensemble.</label>
         <textarea id="d-text" placeholder="Tu viens déjeuner dimanche ?"></textarea>
         <label for="d-asks">Ce que le téléphone y voit</label>
@@ -106,10 +128,12 @@
         <label for="d-vocal">Ce que dit le message vocal de ${esc(p.name)} (dit par la voix du navigateur, et écrit pour elle)</label>
         <textarea id="d-vocal" placeholder="Coucou, c’est moi. Rappelle-moi quand tu peux."></textarea>
         <button class="btn main wide" data-d="send-vocal">Envoyer le message vocal</button>`;
+    } else if (p.members) {
+      pane.innerHTML = `<p class="lead" style="margin-top:10px">Plusieurs personnes à la fois ne l’appellent pas : choisissez l’une d’elles.</p>`;
     } else {
       const line = W.lines[cur];
       pane.innerHTML = `
-        <label for="d-says">Ce que dit ${esc(p.name)} quand elle décroche${line ? " (voix enregistrée si vous ne changez rien)" : " (voix du navigateur)"}</label>
+        <label for="d-says">Ce que dit ${esc(p.name)} quand elle décroche${line?.clip ? " (voix enregistrée si vous ne changez rien)" : " (voix du navigateur)"}</label>
         <textarea id="d-says" placeholder="Allô ? C’est moi. Je voulais prendre de tes nouvelles.">${esc(line?.says ?? "")}</textarea>
         <div class="two"><button class="btn main wide" data-d="ring">Faire sonner</button><button class="btn wide" data-d="give-up">Arrêter de sonner</button></div>`;
     }
@@ -131,6 +155,8 @@
     switch (b.dataset.d) {
       case "close": document.body.classList.remove("desk-open"); break;
       case "one": fire(IN_ONE[+b.dataset.i][1]); log(IN_ONE[+b.dataset.i][0] + "."); break;
+      case "understood": log(UNDERSTOOD[+b.dataset.i][0] + "."); fire(() => { const said = UNDERSTOOD[+b.dataset.i][1](); if (typeof said === "string" && said) log(said); }); break;
+      case "asks": fire(() => T.ask(ASKS[+b.dataset.i])); log(`Elle demande : « ${ASKS[+b.dataset.i]} »`); break;
       case "pick": cur = b.dataset.id; T.set("callSays", null); $("#d-find").value = ""; drawFound(); drawWho(); drawPane(); break;
       case "tab": tab = b.dataset.k; drawPane(); break;
       case "shot": shot = b.dataset.k; for (const x of desk.querySelectorAll(".pick button")) x.classList.toggle("on", x.dataset.k === shot); break;
@@ -168,7 +194,7 @@
         break;
       }
       case "remind": fire(() => { const t = T.remind(); log(t ? `Rappel : ${t}.` : "Rien à venir dans son agenda."); }); break;
-      case "reset": T.reset(); $("#d-said").value = ""; log("Tout est remis comme au début."); break;
+      case "reset": T.reset(); cur = who(cur) && W.people.includes(who(cur)) ? cur : "gilbert"; $("#d-said").value = ""; drawFound(); drawWho(); drawPane(); log("Tout est remis comme au début."); break;
     }
   });
   document.getElementById("desk-open").addEventListener("click", () => document.body.classList.add("desk-open"));

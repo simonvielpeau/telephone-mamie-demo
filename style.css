@@ -97,7 +97,7 @@ h1 { font: 600 28px/1.08 var(--serif); letter-spacing: -.01em; }
 .ev b { font-weight: 700; }
 .ev.later { color: var(--soft); font-size: 15px; margin-top: 2px; }
 .fresh { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); margin-right: 6px; vertical-align: 1px; }
-.s-news:empty, .s-quick:empty { display: none; }
+.s-news:empty, .s-quick:empty, .s-now:empty { display: none; }
 .news { display: flex; width: 100%; align-items: center; gap: 12px; background: #fff6dc; border: 2px solid var(--gold); border-radius: 20px; padding: 10px 12px; margin-bottom: 8px; animation: pop .3s both; }
 .news .txt { flex: 1 1 0; min-width: 0; }
 .news .who { display: block; font: 600 19px/1.15 var(--serif); }
@@ -289,7 +289,7 @@ body.docked #desk .close { display: none; }
 #desk .who { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #1b1612; border: 1px solid #4a4034; margin-top: 8px; }
 #desk .who .face { width: 38px; height: 38px; font-size: 18px; }
 #desk .who b { display: block; font-size: 16px; }
-#desk .who span { font-size: 13px; color: #cdbfa8; }
+#desk .who div > span { font-size: 13px; color: #cdbfa8; }
 #desk .found { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-height: 190px; overflow-y: auto; }
 #desk .found button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; text-align: left; }
 #desk .found button:hover { background: #3a3128; }
@@ -307,3 +307,116 @@ body.docked #desk .close { display: none; }
 #desk .check { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; color: #efe6d6; }
 #desk .check input { width: 18px; height: 18px; accent-color: var(--gold); }
 #desk .foot { margin-top: 18px; font-size: 12.5px; color: #a89a82; }
+
+/* --- what the telephone understands for her: shown where it serves, never in the way ------------------------ */
+/* several people at once: their first faces, side by side */
+.faces { flex: none; display: flex; align-items: center; }
+.faces img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2.5px var(--card); }
+.faces img + img { margin-left: -13px; }
+.faces.big img { width: 42px; height: 42px; }
+.faces.big img + img { margin-left: -15px; }
+.news .faces img { box-shadow: 0 0 0 2.5px #fff6dc; }
+h1.long { font-size: 23px; }
+.key.slim { min-height: 52px; }
+mark { background: #ffe7a6; color: inherit; border-radius: 4px; padding: 0 3px; }
+
+/* a few lines drawn from what was said: one icon, one line */
+.pt { display: flex; gap: 9px; align-items: flex-start; font-size: 17px; line-height: 1.3; }
+.pt + .pt { margin-top: 6px; }
+.pt .i { width: 19px; height: 19px; margin-top: 2px; color: #8a6410; }
+.pt b { font-weight: 700; }
+.brief .pt { font-size: 18.5px; }
+.brief p.sub { font-size: 15px; }
+.brief .row { flex-wrap: wrap; }
+
+/* where things stand with somebody, above the conversation */
+.s-now { flex: none; padding: 8px 12px 10px; border-bottom: 1px solid var(--line); background: rgb(255 253 249 / .75); }
+.person .top:has(+ .s-now:not(:empty)) { border-bottom: 0; padding-bottom: 2px; }
+.shots.one { margin-top: 12px; }
+.nowc { background: #fff6dc; border: 2px solid var(--gold); border-radius: 18px; padding: 9px 12px 10px; }
+.nowc .tag { margin-bottom: 4px; }
+@media (max-height: 640px) { .nowc .pt + .pt { display: none; } .nowc { padding: 7px 11px 8px; } }
+
+/* in a conversation */
+.by { display: block; font: 700 13.5px/1.2 var(--sans); color: #8a6410; margin-bottom: 3px; }
+.msg.photo .by { padding: 3px 8px 6px; margin: 0; }
+.sees { display: block; font-size: 16px; font-style: normal; line-height: 1.3; color: var(--body); padding: 7px 8px 0; }
+.sees .tag { margin-bottom: 1px; }
+.msg.out.photo { width: 66%; padding: 6px 6px 8px; }
+.msg.clear { max-width: 94%; background: #fff6dc; border-color: var(--gold); }
+.plainly { display: block; font-size: 20px; line-height: 1.3; }
+.todo { display: block; margin-top: 5px; font-size: 18px; line-height: 1.3; font-weight: 700; }
+.todo.none { color: #1f5a41; }
+.orig { display: block; margin-top: 8px; font-size: 14px; line-height: 1.3; color: var(--soft); }
+.whoc { display: flex; align-items: center; gap: 12px; text-align: left; }
+.whoc .txt { flex: 1 1 0; min-width: 0; font-size: 15px; line-height: 1.25; color: var(--soft); }
+.whoc b { display: block; font: 600 21px/1.15 var(--serif); color: var(--ink); }
+.brief.got .row { margin-top: 10px; }
+.strip { display: flex; gap: 6px; margin-top: 10px; }
+.strip button { flex: 0 1 25%; min-width: 0; border-radius: 12px; overflow: hidden; }
+.strip img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+
+/* an answer */
+.answer .top { padding-bottom: 2px; }
+.asked { font: italic 400 20px/1.3 var(--serif); color: var(--body); margin-top: 2px; }
+.reply { font: 600 28px/1.25 var(--serif); padding: 12px 6px 2px; overflow-wrap: anywhere; }
+.src { display: flex; align-items: center; gap: 10px; margin: 12px 6px 0; font-size: 15.5px; line-height: 1.25; color: var(--soft); }
+.src .face { width: 40px; height: 40px; font-size: 18px; }
+.src > .i { width: 22px; height: 22px; color: #8a6410; }
+.src .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--sand); display: grid; place-items: center; flex: none; color: var(--ink); }
+.thumb { display: block; width: 100%; margin-top: 12px; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+.thumb img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.foundc { display: flex; flex-direction: column; gap: 11px; margin-top: 12px; background: var(--card); border-radius: 22px; box-shadow: var(--shadow); padding: 14px; }
+.foundc .pic { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: var(--sand); }
+.foundc .ex { font-size: 18px; line-height: 1.34; color: var(--body); }
+.foundc .pt { font-size: 18px; }
+.sub.lone { margin: 8px 6px 0; }
+.answer .says, .music .says { padding: 0; }
+.answer div.rowb { min-height: 56px; }
+
+/* many people saying the same thing */
+.brief.alike { margin-top: 8px; text-align: center; }
+.crowd { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 10px; }
+.crowd .face { width: 50px; height: 50px; }
+.face.plus { background: var(--sand); color: var(--ink); font: 700 16px/1 var(--sans); }
+.planned.sent { margin-top: 10px; }
+.wishes .rowb .r { font-size: 16px; color: var(--body); }
+
+/* music */
+.music .top { text-align: center; }
+.disc { width: 184px; height: 184px; margin: 18px auto 12px; border-radius: 50%; background: radial-gradient(circle, var(--gold) 0 23%, #1d1711 24% 26%, #3a3027 27% 60%, #2c241c 61% 63%, #3a3027 64% 100%); display: grid; place-items: center; box-shadow: var(--shadow); animation: turn 7s linear infinite; }
+.disc .i { width: 34px; height: 34px; color: var(--ink); }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+/* her photographs, sorted by what they show */
+.photos .field { margin-top: 10px; }
+.albums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+.album { display: block; text-align: left; transition: transform .12s, opacity .12s; }
+.album:active { transform: scale(.965); opacity: .82; }
+.album img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 16px; box-shadow: var(--shadow); background: var(--sand); }
+.album b { display: block; font: 600 18px/1.15 var(--serif); margin-top: 6px; }
+.album span { font-size: 14px; color: var(--soft); }
+.pick1 img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; background: var(--sand); }
+.pick1 .sees { padding: 9px 4px 0; }
+.pick1 .hint { text-align: left; padding: 5px 4px 0; }
+
+/* her diary: all that is known about one day; what was promised; a thing she was asked to do */
+.sheet .lead { font: 700 13.5px/1.25 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: #8a6410; margin-bottom: -6px; }
+.guests { display: flex; align-items: center; gap: 12px; font-size: 17px; }
+.guests .faces img { width: 40px; height: 40px; box-shadow: 0 0 0 2.5px var(--paper); }
+.event .ic { width: 44px; height: 44px; border-radius: 14px; background: rgb(255 255 255 / .75); display: grid; place-items: center; flex: none; color: #8a6410; }
+.event.keep { margin-top: 12px; background: #fff6dc; box-shadow: 0 0 0 2px var(--gold), var(--shadow); }
+.hourly { font: 600 44px/1 var(--serif); font-variant-numeric: lining-nums; }
+.askedby { align-self: stretch; }
+.brief p.quote { font: italic 400 19px/1.32 var(--serif); margin-top: 9px; }
+
+/* a call from somebody she seldom sees */
+.call .memo { width: 100%; text-align: left; background: rgb(255 255 255 / .1); border-radius: 18px; padding: 11px 14px; font-size: 17px; line-height: 1.32; }
+.call .memo .tag { justify-content: flex-start; }
+.call h1.long { font-size: 29px; }
+.call.recalls .face.huge { width: 124px; height: 124px; font-size: 56px; }
+.call.recalls .caption { min-height: 56px; }
+@media (max-height: 640px) { .call.recalls .face.huge { width: 84px; height: 84px; font-size: 38px; } .call .memo { font-size: 15.5px; padding: 8px 12px; } .call.recalls .caption { min-height: 50px; } }
+#desk .faces img { width: 26px; height: 26px; box-shadow: none; }
+#desk .faces img + img { margin-left: -10px; }
+@media (max-width: 350px) { .chip .w { display: none; } h1.long { font-size: 21px; } .reply { font-size: 25px; } }
