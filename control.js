@@ -97,7 +97,7 @@
     } else if (tab === "photo") {
       pane.innerHTML = `
         <label>La photo</label>
-        <div class="pick">${Object.keys(W.photos).map((k) => `<button data-d="shot" data-k="${k}" class="${k === shot ? "on" : ""}" title="${esc(W.photos[k])}"><img src="img/p-${k}.jpg" alt="${esc(W.photos[k])}" loading="lazy"></button>`).join("")}</div>
+        <div class="pick">${Object.keys(W.photos).map((k) => `<button data-d="shot" data-k="${k}" class="${k === shot ? "on" : ""}" title="${esc(W.photos[k])}"><img src="img/p-${k}_s.jpg" width="240" height="240" alt="${esc(W.photos[k])}" loading="lazy"></button>`).join("")}</div>
         <label for="d-cap">Les mots qui l’accompagnent</label>
         <input type="text" id="d-cap" placeholder="Regarde !" autocomplete="off">
         <button class="btn main wide" data-d="send-photo">Envoyer la photo</button>`;

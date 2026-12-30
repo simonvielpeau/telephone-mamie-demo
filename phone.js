@@ -281,7 +281,7 @@
     }
     if (m.me) return `<div class="msg out">${esc(m.text)}<small>${t} · Envoyé</small></div>`;
     const cls = `msg in${m.isNew ? " new" : ""}`;
-    if (m.photo) return `<button class="${cls} photo" data-a="photo" data-i="${i}"><img src="img/p-${m.photo}.jpg" alt="">${m.text ? `<span class="cap">${esc(m.text)}</span>` : ""}<span class="sees">Sur la photo : ${esc(W.photos[m.photo])}.</span><small>${t}</small></button>`;
+    if (m.photo) return `<button class="${cls} photo" data-a="photo" data-i="${i}"><img src="img/p-${m.photo}_m.jpg" width="640" height="480" decoding="async" alt="">${m.text ? `<span class="cap">${esc(m.text)}</span>` : ""}<span class="sees">Sur la photo : ${esc(W.photos[m.photo])}.</span><small>${t}</small></button>`;
     if (m.voice) return `<button class="${cls}" data-a="listen" data-i="${i}"><span class="wave"><span class="dot">${I.play}</span>Message vocal · 0:${String(m.voice.secs).padStart(2, "0")}</span>${esc(m.text)}<small>${t} · écrit pour vous</small></button>`;
     return `<button class="${cls}" data-a="listen" data-i="${i}">${esc(m.text)}<small>${t} · ${I.play}Écouter</small></button>`;
   }
@@ -593,7 +593,7 @@
   // --- calls ------------------------------------------------------------------------------------------------------
   let ringer = 0;
   function callScreen(p, state, keys, ringing) {
-    const big = p.photo ? `<img class="face huge" src="img/${p.id}.jpg" alt="">` : `<span class="face huge" style="--tint:${tint(p)}">${esc(initial(p))}</span>`;
+    const big = p.photo ? `<img class="face huge" src="img/${p.id}_b.jpg" alt="">` : `<span class="face huge" style="--tint:${tint(p)}">${esc(initial(p))}</span>`;
     let el = $(".call"); // one call screen, changed in place: nothing behind it ever shows through
     if (!el) { el = node(`<div class="call"></div>`); phone.append(el); }
     el.className = `call${ringing ? " ringing" : ""}`;
@@ -716,7 +716,7 @@
       all.forEach((s, i) => {
         const mo = `${MONTHS[s.m.at.getMonth()]} ${s.m.at.getFullYear()}`;
         if (mo !== month) { out += `${month ? "</div>" : ""}<h2 class="month">${cap(mo)}</h2><div class="shots">`; month = mo; }
-        out += `<button class="shot" data-a="shot" data-i="${i}"><img src="img/p-${s.m.photo}.jpg" alt="${esc(W.photos[s.m.photo])}" loading="lazy"></button>`;
+        out += `<button class="shot" data-a="shot" data-i="${i}"><img src="img/p-${s.m.photo}_s.jpg" width="240" height="240" decoding="async" alt="${esc(W.photos[s.m.photo])}"></button>`;
       });
       page.el.innerHTML = `<header class="top"><h1>${of ? `Photos de ${esc(who(of).name)}` : "Vos photos"}</h1><p class="sub">${all.length} photo${all.length > 1 ? "s" : ""}, les plus récentes d’abord</p></header><div class="body">${all.length ? out + "</div>" : `<p class="empty">Aucune photo pour l’instant.</p>`}</div><nav class="bar"><button class="key small" data-a="home">${I.home}Accueil</button><button class="key ink" data-a="ask">${I.mic}Demander</button></nav>`;
     };
@@ -728,7 +728,11 @@
     const draw = () => {
       const { id, m } = all[i];
       const p = who(id);
-      el.innerHTML = `<div class="pic"><img src="img/p-${m.photo}.jpg" alt=""></div><button class="about" data-o="person" data-id="${id}">${face(p)}<span class="txt"><b>${esc(p.name)}</b>${cap(dayWord(m.at))}${away(m.at) < -6 ? ` ${m.at.getFullYear()}` : ""}${m.text ? ` · ${esc(m.text)}` : ""}</span></button><p class="sees">Sur la photo : ${esc(W.photos[m.photo])}.</p><nav class="bar">${all.length > 1 ? `<button class="key small" data-o="prev" aria-label="Photo précédente">${I.prev}</button>` : ""}<button class="key" data-o="close">Fermer</button>${all.length > 1 ? `<button class="key small" data-o="next" aria-label="Photo suivante">${I.next}</button>` : ""}</nav>`;
+      // the light copy at once (it is already here), the fine one as soon as it has come
+      const fine = new Image();
+      fine.onload = () => { const shown = el.querySelector(".pic img"); if (shown && all[i]?.m === m) shown.src = fine.src; };
+      fine.src = `img/p-${m.photo}.jpg`;
+      el.innerHTML = `<div class="pic"><img src="img/p-${m.photo}_m.jpg" width="640" height="480" alt=""></div><button class="about" data-o="person" data-id="${id}">${face(p)}<span class="txt"><b>${esc(p.name)}</b>${cap(dayWord(m.at))}${away(m.at) < -6 ? ` ${m.at.getFullYear()}` : ""}${m.text ? ` · ${esc(m.text)}` : ""}</span></button><p class="sees">Sur la photo : ${esc(W.photos[m.photo])}.</p><nav class="bar">${all.length > 1 ? `<button class="key small" data-o="prev" aria-label="Photo précédente">${I.prev}</button>` : ""}<button class="key" data-o="close">Fermer</button>${all.length > 1 ? `<button class="key small" data-o="next" aria-label="Photo suivante">${I.next}</button>` : ""}</nav>`;
     };
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-o]");
@@ -941,6 +945,30 @@
   window.addEventListener("orientationchange", () => setTimeout(layout, 250));
   layout();
 
+  /** Fetches the pictures ahead, the light ones first, two at a time: on a slow line nothing is waited for when it is needed. */
+  function warm() {
+    const faces = W.people.filter((p) => p.photo);
+    const list = [
+      ...faces.map((p) => `img/${p.id}_s.jpg`),
+      ...Object.values(W.ready).flat().filter((x) => x.photo).map((x) => `img/p-${x.photo}_m.jpg`),
+      ...Object.keys(W.photos).map((k) => `img/p-${k}_s.jpg`),
+      ...faces.filter((p) => W.lines[p.id]).map((p) => `img/${p.id}_b.jpg`),
+      ...Object.keys(W.photos).map((k) => `img/p-${k}_m.jpg`),
+      ...faces.filter((p) => !W.lines[p.id]).map((p) => `img/${p.id}_b.jpg`),
+    ];
+    const kept = [];
+    const next = () => {
+      const src = list.shift();
+      if (!src) return;
+      const im = new Image();
+      kept.push(im);
+      im.onload = im.onerror = () => setTimeout(next, 20);
+      im.src = src;
+    };
+    next();
+    next();
+  }
+
   function reset() {
     if (S?.call) endCall();
     hush();
@@ -955,6 +983,7 @@
     lock();
   }
   reset();
+  warm();
 
   window.PHONE = {
     get state() { return S; },
