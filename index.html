@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mamie">
+<meta name="theme-color" content="#1b1612">
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Démonstration du téléphone de Mamie : accueil, contacts, messages, agenda, photos, appels, et une régie pour simuler ce qui arrive.">
+<title>Le téléphone de Mamie</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="full">
+<!-- Shown only when the control desk is not beside the telephone: one line, above the telephone, never over it. -->
+<div id="strip"><button id="desk-open" type="button">Démonstration · ouvrir la régie</button></div>
+<main id="stage"><div id="frame"><div id="phone"></div></div></main>
+<aside id="desk" aria-label="Régie de la démonstration"></aside>
+<script src="world.js"></script>
+<script src="phone.js"></script>
+<script src="control.js"></script>
+</body>
+</html>
