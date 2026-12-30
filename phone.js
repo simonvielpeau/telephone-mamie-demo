@@ -44,7 +44,7 @@
   const TINTS = ["#3f6470", "#7b4f66", "#6f6a3a", "#9c6247", "#5f5a7a", "#7a5a40"];
   const tint = (p) => TINTS[[...p.id].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length];
   const initial = (p) => p.name.trim().charAt(0).toUpperCase();
-  const face = (p, cls = "") => (p.photo ? `<img class="face ${cls}" src="img/${p.id}_s.jpg" alt="">` : `<span class="face ${cls}" style="--tint:${tint(p)}">${esc(initial(p))}</span>`);
+  const face = (p, cls = "") => (p.photo ? `<img class="face ${cls}" src="img/${p.id}_s.jpg" decoding="async" alt="">` : `<span class="face ${cls}" style="--tint:${tint(p)}">${esc(initial(p))}</span>`);
   const voiceOf = (p) => (p.g === "m" ? "m" : "f");
   /** Who her words name. Her own words first (« ma fille »), then a whole name, then a first name. */
   const spokenNames = [];
@@ -83,9 +83,26 @@
   let turn = 0;
   let safety = 0;
   const SILENCE = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACA" + "gICA".repeat(266) + "gA=="; // a tenth of a second of nothing, to open the loudspeaker
+  const held = {}; // recordings already fetched, by name: they start at once
+  function warmSounds() {
+    if (!/^https?:$/.test(location.protocol) || !window.fetch) return; // a page opened as a file cannot fetch: it plays them as they come
+    const names = new Set();
+    const dig = (o) => { if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { if (k === "clip" && typeof v === "string") names.add(v); else dig(v); } };
+    dig(W.ready);
+    dig(W.answers);
+    dig(W.lines);
+    const list = [...names, "musique"];
+    const next = () => {
+      const name = list.shift();
+      if (!name) return;
+      fetch(`sounds/${name}.mp3`).then((res) => (res.ok ? res.blob() : null)).then((blob) => { if (blob) held[name] = URL.createObjectURL(blob); }).catch(() => {}).then(() => setTimeout(next, 40));
+    };
+    setTimeout(next, 1200);
+  }
   function unlock() {
     if (open) return;
     open = true;
+    warmSounds();
     try { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch { ctx = null; }
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* older browsers */ }
     for (const a of [voice, tune]) { try { a.src = SILENCE; const p = a.play(); if (p) p.catch(() => {}); } catch { /* no sound here */ } }
@@ -155,7 +172,7 @@
       voice.onended = done;
       voice.onerror = () => { if (mine === turn && !over) aloud(); };
       voice.onloadedmetadata = () => { if (mine === turn && o.lasts) o.lasts(voice.duration); };
-      voice.src = `sounds/${o.clip}.mp3`;
+      voice.src = held[o.clip] ?? `sounds/${o.clip}.mp3`;
       const p = voice.play();
       if (p) p.catch(() => { if (mine === turn && !over) aloud(); });
       safety = setTimeout(done, 40000);
@@ -171,7 +188,7 @@
   function music(on) {
     S.music = on;
     try {
-      if (on && S.voices !== "mute") { tune.loop = true; tune.src = "sounds/musique.mp3"; const p = tune.play(); if (p) p.catch(() => {}); } else tune.pause();
+      if (on && S.voices !== "mute") { tune.loop = true; tune.src = held.musique ?? "sounds/musique.mp3"; const p = tune.play(); if (p) p.catch(() => {}); } else tune.pause();
     } catch { /* no sound here */ }
     drawHome();
   }
@@ -180,8 +197,26 @@
   const home = node(`<section class="screen" id="home"></section>`);
   const pages = node(`<div id="pages"></div>`);
   phone.append(home, pages);
+  for (const el of [phone, pages]) el.addEventListener("scroll", () => { el.scrollLeft = 0; el.scrollTop = 0; }); // only what is inside a page scrolls
   let quiet = 0; // a page that has just arrived does not take the touch meant for the one before
-  const settle = () => { quiet = performance.now() + 280; };
+  const settle = () => { quiet = performance.now() + 120; };
+  /** Puts html in el only if it changed, and only adds the end when the new html is the old one and more:
+      what is already on the screen is never drawn again, so no picture blinks. True if anything changed. */
+  function patch(el, html) {
+    if (el.shown === html) return false;
+    if (el.shown && html.startsWith(el.shown)) el.insertAdjacentHTML("beforeend", html.slice(el.shown.length));
+    else el.innerHTML = html;
+    el.shown = html;
+    return true;
+  }
+  /** True once something is closed, or closing. */
+  const gone = (el) => !el.isConnected || !!el.closest(".bye");
+  /** Takes away something she closed, gently. */
+  function dismiss(el) {
+    if (!el || el.classList.contains("bye")) return;
+    el.classList.add("bye");
+    setTimeout(() => el.remove(), 170);
+  }
   function leave() {
     const t = top();
     if (t?.kind === "person") thread(t.id).forEach((m) => { m.isNew = false; });
@@ -196,17 +231,16 @@
     const below = t ? t.el : home;
     S.pages.push(page);
     pages.append(page.el);
-    page.draw(true);
-    if (page.arrive) page.arrive();
+    if (page.arrive) page.arrive(); else page.draw(true);
     settle();
-    setTimeout(() => { if (S.pages.includes(page)) below.classList.add("under"); }, 260); // what is covered is put away: nothing of it can be touched or seen through
+    setTimeout(() => { if (S.pages.includes(page)) below.classList.add("under"); }, 300); // what is covered is put away: nothing of it can be touched or seen through
   }
   function goHome() {
     hush();
     closeSheets();
     leave();
     home.classList.remove("under");
-    for (const p of S.pages.splice(0)) { p.el.classList.remove("under"); p.el.classList.add("out"); setTimeout(() => p.el.remove(), 210); }
+    for (const p of S.pages.splice(0)) { p.el.classList.remove("under"); p.el.classList.add("out"); setTimeout(() => p.el.remove(), 250); }
     for (const el of pages.querySelectorAll(".under")) el.remove();
     drawHome(true); // her home is always shown from its top
     settle();
@@ -217,7 +251,7 @@
     if (t) t.draw();
   }
   function closeSheets() { for (const el of phone.querySelectorAll(".veil, .viewer, .lamp, .toast")) el.remove(); }
-  const sheetOpen = () => !!phone.querySelector(".veil, .viewer, .lamp, .call, .lock");
+  const sheetOpen = () => !!phone.querySelector(".veil:not(.bye), .viewer:not(.bye), .lamp:not(.bye), .call, .lock:not(.bye)");
 
   // --- her home ----------------------------------------------------------------------------------------------
   function gist(id) {
@@ -248,22 +282,43 @@
     return `<button class="diary-card" data-a="diary"><span class="ic">${I.cal}</span><span class="lines">${lines}</span>${I.next}</button>`;
   }
   function tile(p) {
-    const n = unreadOf(p.id).length;
-    const pic = p.photo ? `<img src="img/${p.id}_s.jpg" alt="">` : `<span class="ini" style="--tint:${tint(p)}">${esc(initial(p))}</span>`;
-    return `<button class="tile${n ? " has" : ""}" data-a="person" data-id="${p.id}"><span class="pic">${pic}</span>${n ? `<span class="badge">${n}</span>` : ""}<span class="nm">${esc(p.name)}</span></button>`;
+    const pic = p.photo ? `<img src="img/${p.id}_s.jpg" width="288" height="288" decoding="async" alt="">` : `<span class="ini" style="--tint:${tint(p)}">${esc(initial(p))}</span>`;
+    return `<button class="tile" data-a="person" data-id="${p.id}"><span class="pic">${pic}</span><span class="nm">${esc(p.name)}</span></button>`;
+  }
+  function buildHome() {
+    home.innerHTML = `<header class="top"><div class="clock"></div><div class="date"></div></header><div class="body"><div class="s-diary"></div><div class="s-news"></div><h2 class="sec">Vos proches</h2><div class="grid">${W.close.map(tile).join("")}</div></div><nav class="bar"></nav>`;
   }
   function drawHome(toTop) {
     const now = new Date();
-    const body = $(".body", home);
-    const keep = body && !toTop ? body.scrollTop : 0;
+    $(".clock", home).textContent = digits(now);
+    patch($(".date", home), `<b>${W.DAYS[now.getDay()]}</b>${now.getDate()}${now.getDate() === 1 ? "er" : ""} ${MONTHS[now.getMonth()]}`);
+    patch($(".s-diary", home), diaryCard());
+    // who wrote: one line each, the latest first; a line that stays is kept as it is
     const news = Object.keys(S.threads).filter((id) => unreadOf(id).length).sort((a, b) => unreadOf(b).pop().at - unreadOf(a).pop().at);
-    const row = (id) => `<button class="news" data-a="person" data-id="${id}">${face(who(id), "big")}<span class="txt"><span class="who">${esc(who(id).name)}</span>${S.thinking[id] ? `<span class="dots"><i></i><i></i><i></i></span>` : `<span class="gist">${esc(gist(id))}</span>`}</span>${I.next}</button>`;
+    const box = $(".s-news", home);
+    const had = new Map([...box.children].map((el) => [el.dataset.id, el]));
+    for (const [id, el] of had) if (!news.includes(id)) { el.remove(); had.delete(id); } // first those who are read: the others then stay where they are
+    let before = null;
+    for (const id of news) {
+      const el = had.get(id) ?? node(`<button class="news" data-a="person" data-id="${id}">${face(who(id), "big")}<span class="txt"></span>${I.next}</button>`);
+      had.delete(id);
+      patch($(".txt", el), `<span class="who">${esc(who(id).name)}</span>${S.thinking[id] ? `<span class="dots"><i></i><i></i><i></i></span>` : `<span class="gist">${esc(gist(id))}</span>`}`);
+      const place = before ? before.nextSibling : box.firstChild;
+      if (place !== el) box.insertBefore(el, place);
+      before = el;
+    }
+    for (const el of had.values()) el.remove();
+    // her people never move and are never drawn again: only the ring and the number change
+    for (const el of home.querySelectorAll(".tile")) {
+      const n = unreadOf(el.dataset.id).length;
+      el.classList.toggle("has", n > 0);
+      let badge = el.querySelector(".badge");
+      if (n && !badge) { badge = node(`<span class="badge"></span>`); el.insertBefore(badge, el.querySelector(".nm")); }
+      if (n) badge.textContent = n; else if (badge) badge.remove();
+    }
     const ask = S.music ? `<button class="key ink" data-a="music-off">${I.stop}<span>Arrêter<small>la musique</small></span></button>` : `<button class="key ink" data-a="ask">${I.mic}Demander</button>`;
-    home.innerHTML = `
-      <header class="top"><div class="clock">${digits(now)}</div><div class="date"><b>${W.DAYS[now.getDay()]}</b>${now.getDate()}${now.getDate() === 1 ? "er" : ""} ${MONTHS[now.getMonth()]}</div></header>
-      <div class="body">${diaryCard()}${news.map(row).join("")}<h2 class="sec">Vos proches</h2><div class="grid">${W.close.map(tile).join("")}</div></div>
-      <nav class="bar"><button class="key small" data-a="contacts">${I.users}Contacts</button><button class="key small" data-a="photos">${I.image}Photos</button>${ask}</nav>`;
-    $(".body", home).scrollTop = keep;
+    patch($(".bar", home), `<button class="key small" data-a="contacts">${I.users}Contacts</button><button class="key small" data-a="photos">${I.image}Photos</button>${ask}`);
+    if (toTop) $(".body", home).scrollTop = 0;
   }
   setInterval(() => { const c = $(".clock", home); if (c) c.textContent = digits(new Date()); }, 15000);
 
@@ -312,29 +367,29 @@
   }
   function personPage(id) {
     const p = who(id);
-    const page = { kind: "person", id, el: node(`<section class="screen person"></section>`) };
+    const page = { kind: "person", id, el: node(`<section class="screen person"><header class="top"></header><div class="body thread"></div><div class="s-quick"></div><nav class="bar"></nav></section>`) };
     page.draw = (toEnd) => {
-      const was = $(".body", page.el);
-      const keep = was ? was.scrollTop : 0;
+      const body = $(".body", page.el);
+      const keep = body.scrollTop;
+      const first = !body.shown;
       const list = thread(id);
       const shots = list.filter((m) => m.photo).length;
       const last = [...list].reverse().find((m) => !m.call);
       const quick = last && !last.me && last.quick ? last.quick : null; // two answers, until she has answered
       const write = p.g === "s" ? "" : `<button class="key ink" data-a="reply" data-id="${id}">${I.mic}${list.some((m) => !m.me && !m.call) ? "Répondre" : "Message"}</button>`; // a shop is called, not written to
-      page.el.innerHTML = `
-        <header class="top">${face(p, "big")}<div class="txt"><h1>${esc(p.name)}</h1>${p.rel ? `<p class="sub">${esc(p.rel)}</p>` : ""}</div>${shots ? `<button class="chip" data-a="photos" data-of="${id}">${I.image}${shots} photo${shots > 1 ? "s" : ""}</button>` : ""}</header>
-        <div class="body thread">${drawThread(id)}</div>
-        ${quick ? `<div class="quick">${quick.map((q) => `<button class="q" data-a="quick" data-id="${id}" data-text="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : ""}
-        <nav class="bar"><button class="key small" data-a="home">${I.home}Accueil</button><button class="key go" data-a="call" data-id="${id}">${I.phone}Appeler</button>${write}</nav>`;
-      const body = $(".body", page.el);
-      body.scrollTop = toEnd ? body.scrollHeight : keep;
-      for (const img of body.querySelectorAll("img")) if (!img.complete && toEnd) img.addEventListener("load", () => { body.scrollTop = body.scrollHeight; }, { once: true });
+      patch($(".top", page.el), `${face(p, "big")}<div class="txt"><h1>${esc(p.name)}</h1>${p.rel ? `<p class="sub">${esc(p.rel)}</p>` : ""}</div>${shots ? `<button class="chip" data-a="photos" data-of="${id}">${I.image}${shots} photo${shots > 1 ? "s" : ""}</button>` : ""}`);
+      const grew = patch(body, drawThread(id));
+      patch($(".s-quick", page.el), quick ? `<div class="quick">${quick.map((q) => `<button class="q" data-a="quick" data-id="${id}" data-text="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : "");
+      patch($(".bar", page.el), `<button class="key small" data-a="home">${I.home}Accueil</button><button class="key go" data-a="call" data-id="${id}">${I.phone}Appeler</button>${write}`);
+      if (!toEnd) body.scrollTop = keep;
+      else if (first || !grew) body.scrollTop = body.scrollHeight;
+      else body.scrollTo({ top: body.scrollHeight, behavior: "smooth" }); // what has just come slides into view
     };
     page.arrive = () => {
       const news = unreadOf(id);
-      if (!news.length) return;
       news.forEach((m) => { m.unread = false; m.isNew = true; });
       page.draw(true);
+      if (!news.length) return;
       drawHome();
       readAloud(id, news);
     };
@@ -345,7 +400,18 @@
     if (m.voice) return say(m.text, { clip: m.voice.clip, g, done });
     say(m.photo ? `${m.text ? m.text + " " : ""}Sur la photo : ${W.photos[m.photo]}.` : m.text, { clip: m.clip, g, done });
   }
-  const mark = (page, sel) => { const el = sel && $(sel, page.el); if (el) { el.classList.add("reading"); el.scrollIntoView({ block: "nearest" }); } };
+  /** Shows which message is being read, and brings it into view by moving the conversation only: never the page itself. */
+  const mark = (page, sel) => {
+    const el = sel && $(sel, page.el);
+    if (!el) return;
+    el.classList.add("reading");
+    const body = $(".body", page.el);
+    const k = phone.getBoundingClientRect().width / phone.offsetWidth || 1;
+    const r = el.getBoundingClientRect();
+    const b = body.getBoundingClientRect();
+    if (r.top < b.top) body.scrollTop -= (b.top - r.top) / k + 8;
+    else if (r.bottom > b.bottom) body.scrollTop += (r.bottom - b.bottom) / k + 8;
+  };
   /** Reads what has just come, in order: a brief for several messages, else each message in its sender's kind of voice. */
   function readAloud(id, list) {
     const page = top();
@@ -393,11 +459,11 @@
     let n = 0;
     const words = raw.split(" ");
     const step = () => {
-      if (!el.isConnected) return;
+      if (gone(el)) return;
       el.textContent = words.slice(0, ++n).join(" ");
-      if (n < words.length) setTimeout(step, 150); else setTimeout(() => el.isConnected && then(), 650);
+      if (n < words.length) setTimeout(step, 85); else setTimeout(() => !gone(el) && then(), 320);
     };
-    setTimeout(step, 550);
+    setTimeout(step, 260);
   }
   function compose(id, o = {}) {
     hush();
@@ -408,7 +474,7 @@
     const title = `<h2>${face(p)}<span>Pour ${esc(p.name)}</span></h2>`;
     let words = [];
     let sel = -1;
-    const close = () => veil.remove();
+    const close = () => dismiss(veil);
     const listening = () => {
       const last = [...thread(id)].reverse().find((m) => !m.me);
       const [raw, clean] = S.said ? [S.said, tidy(S.said)] : W.spoken[o.absent ? "absent" : (last?.key && W.spoken[last.key] ? last.key : "anybody")];
@@ -436,7 +502,7 @@
       if (v) review(tidy(v));
     });
     veil.addEventListener("click", (e) => {
-      if (performance.now() - veil.born < 300) return;
+      if (performance.now() - veil.born < 140) return;
       if (e.target === veil) return close();
       const b = e.target.closest("[data-o]");
       if (!b) return;
@@ -474,16 +540,16 @@
     const heard = (text) => {
       const u = understands(text);
       box.innerHTML = `<h2>${I.mic}<span>Je vous écoute</span></h2><p class="heard">« ${esc(text)} »</p>`;
-      setTimeout(() => { if (!veil.isConnected) return; box.insertAdjacentHTML("beforeend", `<p class="understood">J’ai compris<b>${esc(u.label)}</b></p>`); }, 500);
-      setTimeout(() => { if (!veil.isConnected) return; veil.remove(); note(`Elle a demandé : « ${text} »`); u.run(); }, 1500);
+      setTimeout(() => { if (gone(veil)) return; box.insertAdjacentHTML("beforeend", `<p class="understood">J’ai compris<b>${esc(u.label)}</b></p>`); }, 260);
+      setTimeout(() => { if (gone(veil)) return; veil.remove(); note(`Elle a demandé : « ${text} »`); u.run(); }, 950);
     };
     veil.addEventListener("submit", (e) => { e.preventDefault(); const v = $("input", box).value.trim(); if (v) heard(v); });
     veil.addEventListener("click", (e) => {
-      if (performance.now() - veil.born < 300) return;
-      if (e.target === veil) return veil.remove();
+      if (performance.now() - veil.born < 140) return;
+      if (e.target === veil) return dismiss(veil);
       const b = e.target.closest("[data-o]");
       if (!b) return;
-      if (b.dataset.o === "close") veil.remove();
+      if (b.dataset.o === "close") dismiss(veil);
       else if (b.dataset.o === "more") { ideas++; draw(); }
       else if (b.dataset.o === "say") heard(b.textContent);
     });
@@ -567,9 +633,9 @@
     closeSheets();
     const veil = sheet(`<h2><span>${esc(o.title)}</span></h2>${o.html ?? `<p class="big">${esc(o.text ?? "")}</p>`}<div class="row"><button class="key ink" data-o="close">D’accord</button></div>`, "mid");
     veil.addEventListener("click", (e) => {
-      if (performance.now() - veil.born < 300) return;
+      if (performance.now() - veil.born < 140) return;
       const b = e.target.closest("[data-o], [data-a]");
-      if (e.target === veil || b?.dataset.o === "close") { hush(); veil.remove(); }
+      if (e.target === veil || b?.dataset.o === "close") { hush(); dismiss(veil); }
     });
     say(o.spoken ?? o.text ?? "", { clip: o.clip, g: "f" });
     return veil;
@@ -587,7 +653,7 @@
   function letter() {
     closeSheets();
     const veil = sheet(`<h2>${I.spark}<span>Je lis votre courrier…</span></h2><div class="paper"><b>Votre facture</b><i></i><i></i><i style="width:60%"></i><i></i><i style="width:40%"></i></div>${bars}`, "mid");
-    setTimeout(() => { if (veil.isConnected) card(W.answers.letter); }, 1900);
+    setTimeout(() => { if (!gone(veil)) card(W.answers.letter); }, 1300);
   }
 
   // --- calls ------------------------------------------------------------------------------------------------------
@@ -688,7 +754,7 @@
     const c = (S.call = { id, dir: "out", says: S.callSays && S.callSays.id === id ? S.callSays.text : "" }); // what the desk wrote for this one person
     c.el = callScreen(p, "Appel en cours…", `<button class="key stop" data-a="hang-up">${I.hang}Raccrocher</button>`, true);
     sfx.far();
-    ringer = setInterval(sfx.far, 2600);
+    ringer = setInterval(sfx.far, 2400);
     note(`Elle appelle ${p.name}.`);
     const picksUp = S.answer === "yes" || (S.answer === "auto" && (!!W.lines[id] || !!c.says));
     c.rang = setTimeout(() => {
@@ -698,7 +764,7 @@
       c.el = callScreen(p, "", `<button class="key" data-a="leave-word" data-id="${id}">${I.mic}Lui laisser un message</button><button class="key quiet" data-a="hang-up">Fermer</button>`);
       $(".caption", c.el).textContent = `${p.name} ne répond pas.`;
       note(`${p.name} ne répond pas.`);
-    }, 5200);
+    }, 3200);
   }
 
   // --- photographs ---------------------------------------------------------------------------------------------------
@@ -718,13 +784,15 @@
         if (mo !== month) { out += `${month ? "</div>" : ""}<h2 class="month">${cap(mo)}</h2><div class="shots">`; month = mo; }
         out += `<button class="shot" data-a="shot" data-i="${i}"><img src="img/p-${s.m.photo}_s.jpg" width="240" height="240" decoding="async" alt="${esc(W.photos[s.m.photo])}"></button>`;
       });
-      page.el.innerHTML = `<header class="top"><h1>${of ? `Photos de ${esc(who(of).name)}` : "Vos photos"}</h1><p class="sub">${all.length} photo${all.length > 1 ? "s" : ""}, les plus récentes d’abord</p></header><div class="body">${all.length ? out + "</div>" : `<p class="empty">Aucune photo pour l’instant.</p>`}</div><nav class="bar"><button class="key small" data-a="home">${I.home}Accueil</button><button class="key ink" data-a="ask">${I.mic}Demander</button></nav>`;
+      const html = `<header class="top"><h1>${of ? `Photos de ${esc(who(of).name)}` : "Vos photos"}</h1><p class="sub">${all.length} photo${all.length > 1 ? "s" : ""}, les plus récentes d’abord</p></header><div class="body">${all.length ? out + "</div>" : `<p class="empty">Aucune photo pour l’instant.</p>`}</div><nav class="bar"><button class="key small" data-a="home">${I.home}Accueil</button><button class="key ink" data-a="ask">${I.mic}Demander</button></nav>`;
+      patch(page.el, html);
     };
     return page;
   }
   function view(all, i) {
     for (const old of phone.querySelectorAll(".viewer")) old.remove();
     const el = node(`<div class="viewer"></div>`);
+    el.born = performance.now();
     const draw = () => {
       const { id, m } = all[i];
       const p = who(id);
@@ -737,7 +805,7 @@
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-o]");
       if (!b) return;
-      if (b.dataset.o === "close") el.remove();
+      if (b.dataset.o === "close") dismiss(el);
       else if (b.dataset.o === "person") { el.remove(); go(personPage(b.dataset.id)); }
       else { i = (i + (b.dataset.o === "next" ? 1 : all.length - 1)) % all.length; draw(); }
     });
@@ -760,8 +828,8 @@
         if (l !== letter) { letter = l; letters.push(l); out += `<p class="letter" data-l="${l}">${l}</p>`; }
         out += `<button class="rowb" data-a="person" data-id="${p.id}">${face(p)}<span class="txt"><span class="n">${esc(p.name)}</span>${p.rel ? `<span class="r">${esc(p.rel)}</span>` : ""}</span></button>`;
       }
-      $(".list", page.el).innerHTML = found.length ? out : `<p class="empty">Personne à ce nom.</p>`;
-      $(".index", page.el).innerHTML = q ? "" : letters.map((l) => `<button data-a="letter" data-l="${l}">${l}</button>`).join("");
+      patch($(".list", page.el), found.length ? out : `<p class="empty">Personne à ce nom.</p>`);
+      patch($(".index", page.el), q ? "" : letters.map((l) => `<button data-a="letter" data-l="${l}">${l}</button>`).join(""));
       $(".count", page.el).textContent = q ? `${found.length} sur ${sorted.length}` : `${sorted.length} personnes`;
     };
     page.draw = () => {
@@ -796,7 +864,10 @@
         out += `<h2 class="dayh">${n === 0 ? "Aujourd’hui" : n === 1 ? "Demain" : cap(W.DAYS[d.getDay()])}<small>${cap(date(d))}</small></h2>${list.length ? list.map(row).join("") : `<p class="nothing">Rien de prévu.</p>`}`;
       }
       if (past.length) out += `<h2 class="dayh past">Ces derniers jours</h2>${past.map((e) => row(e).replace(`<span class="when">`, `<span class="when" style="font-size:14px">${cap(dayWord(e.at))}<br>`)).join("")}`;
-      page.el.innerHTML = `<header class="top"><h1>Votre agenda</h1><p class="sub">Vos rendez-vous, et ce que vos proches ont prévu avec vous</p></header><div class="body">${out}</div><nav class="bar"><button class="key small" data-a="home">${I.home}Accueil</button><button class="key ink" data-a="add-event">${I.mic}Ajouter</button></nav>`;
+      const html = `<header class="top"><h1>Votre agenda</h1><p class="sub">Vos rendez-vous, et ce que vos proches ont prévu avec vous</p></header><div class="body">${out}</div><nav class="bar"><button class="key small" data-a="home">${I.home}Accueil</button><button class="key ink" data-a="add-event">${I.mic}Ajouter</button></nav>`;
+      if (page.el.shown === html) return;
+      page.el.innerHTML = html;
+      page.el.shown = html;
       $(".body", page.el).scrollTop = keep;
     };
     return page;
@@ -806,7 +877,7 @@
     if (!e) return;
     const p = e.who && who(e.who);
     const veil = sheet(`<h2><span>${esc(e.title)}</span></h2><p class="big">${cap(dayWord(e.at))}${away(e.at) > 1 || away(e.at) < -1 ? "" : `, ${date(e.at)}`}${e.day ? "" : `, à ${hour(e.at)}`}.</p><p class="sub">${e.ok ? "Confirmé · " : ""}${esc(cap(e.src ?? ""))}</p><div class="row"><button class="key" data-o="close">Fermer</button>${p ? `<button class="key ink" data-a="person" data-id="${p.id}">${face(p)}<span>${esc(p.name)}</span></button>` : ""}</div>`, "mid");
-    veil.addEventListener("click", (ev) => { if (ev.target === veil || ev.target.closest("[data-o]")) veil.remove(); });
+    veil.addEventListener("click", (ev) => { if (ev.target === veil || ev.target.closest("[data-o]")) dismiss(veil); });
   }
   function addBySaying() {
     hush();
@@ -819,7 +890,7 @@
     const box = veil.firstElementChild;
     const done = (text) => { veil.remove(); note(`Elle a noté : « ${text} »`); noteDown(text); };
     veil.addEventListener("submit", (e) => { e.preventDefault(); const v = $("input", box).value.trim(); if (v) done(v); });
-    veil.addEventListener("click", (e) => { if (performance.now() - veil.born < 300) return; if (e.target === veil || e.target.closest("[data-o]")) veil.remove(); });
+    veil.addEventListener("click", (e) => { if (performance.now() - veil.born < 140) return; if (e.target === veil || e.target.closest("[data-o]")) veil.remove(); });
     hears($(".heard", box), said, () => done(clean));
   }
   /** The telephone reminds her of what comes next. */
@@ -836,8 +907,8 @@
     const p = e.who && who(e.who);
     const veil = sheet(`<span class="bell">${I.bell}</span><p class="sub">${esc(lead)}</p><h2 style="justify-content:center"><span>${esc(e.title)}</span></h2>${p ? face(p, "big") : ""}<div class="row" style="align-self:stretch"><button class="key ink" data-o="close">D’accord</button></div>`, "mid");
     veil.firstElementChild.classList.add("center");
-    veil.addEventListener("click", (ev) => { if (performance.now() - veil.born < 300) return; if (ev.target.closest("[data-o]")) { hush(); veil.remove(); } });
-    setTimeout(() => say(fixed ? fixed.text : `${lead} : ${e.title}.`, { clip: fixed?.clip, g: "f" }), 500);
+    veil.addEventListener("click", (ev) => { if (performance.now() - veil.born < 140) return; if (ev.target.closest("[data-o]")) { hush(); dismiss(veil); } });
+    setTimeout(() => say(fixed ? fixed.text : `${lead} : ${e.title}.`, { clip: fixed?.clip, g: "f" }), 250);
     return e.title;
   }
 
@@ -846,7 +917,7 @@
     for (const old of phone.querySelectorAll(".toast")) old.remove();
     const el = node(`<button class="toast" data-a="person" data-id="${p.id}">${face(p)}<span class="txt"><b>${esc(p.name)}</b>${esc(text)}</span>${I.next}</button>`);
     phone.append(el);
-    setTimeout(() => el.remove(), 6000);
+    setTimeout(() => dismiss(el), 6000);
   }
   /** Somebody writes to her. item: { text } or { many, brief }, and photo, voice, clip, gist, asks, quick, plan, confirms, key. */
   function receive(id, item) {
@@ -868,7 +939,7 @@
     if (t?.kind === "person" && t.id === id && !sheetOpen()) { t.arrive(); return; }
     // The line on her home thinks for a moment before it says what the message is about.
     S.thinking[id] = true;
-    setTimeout(() => { delete S.thinking[id]; drawHome(); }, 1100);
+    setTimeout(() => { delete S.thinking[id]; drawHome(); }, 750);
     if (t || sheetOpen()) toast(p, item.photo ? "vous envoie une photo" : item.voice ? "vous a laissé un message" : "vous a écrit");
     redraw();
     drawHome(true); // who has just written is at the top of her home
@@ -881,7 +952,7 @@
     const now = new Date();
     phone.append(node(`<button class="lock" data-a="wake"><span class="clock">${digits(now)}</span><span>${cap(date(now))}</span><span class="tap">Touchez l’écran</span><span class="note">Démonstration : les personnes, les photos et les voix sont inventées.</span></button>`));
   }
-  function wake() { const l = $(".lock"); if (l) l.remove(); }
+  function wake() { dismiss($(".lock:not(.bye)")); }
 
   // --- her finger ---------------------------------------------------------------------------------------------------------------------
   const act = {
@@ -899,7 +970,7 @@
     "leave-word": (d) => { endCall(); go(personPage(d.id)); compose(d.id, { absent: true }); },
     "pick-up": live,
     "hang-up": () => hangUp(false),
-    "close-lamp": () => $(".lamp")?.remove(),
+    "close-lamp": () => dismiss($(".lamp")),
     "add-event": addBySaying,
     event: (d) => eventSheet(d.id),
     letter: (d) => { const list = $(".list", top().el); const h = list.querySelector(`[data-l="${d.l}"]`); if (h) list.scrollTop = h.offsetTop; },
@@ -979,7 +1050,8 @@
     home.classList.remove("under");
     fresh();
     Object.assign(S, keep);
-    drawHome();
+    buildHome();
+    drawHome(true);
     lock();
   }
   reset();
