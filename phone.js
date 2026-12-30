@@ -1516,7 +1516,7 @@
     const w = window.innerWidth;
     const h = window.innerHeight;
     const root = document.documentElement;
-    const bare = /[?&]regie=0/.test(location.search);
+    const bare = /[?&]regie=0/.test(location.search) || root.classList.contains("linked"); // the telephone alone: asked for, or the desk is on another screen (serveur.py)
     const full = w < 600;
     const docked = !bare && !full && w >= 860;
     const strip = !docked && !bare ? 32 : 0;

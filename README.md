@@ -24,6 +24,25 @@ Rien n'arrive tout seul. Depuis la régie : un message avec les mots qu'on veut 
 ensemble, avec un résumé facultatif), une photo, un message vocal, un appel de n'importe lequel des
 300 contacts, un rendez-vous ajouté par la famille, un rappel, et la phrase qu'elle « dit » au micro.
 
+## En conditions réelles : le téléphone sur un iPhone, la régie sur l'ordinateur
+
+Dans ce dossier, sur l'ordinateur :
+
+    python3 serveur.py
+
+La régie s'ouvre dans le navigateur de l'ordinateur et affiche l'adresse du téléphone, avec un code à viser.
+Sur l'iPhone, relié au même Wi-Fi : viser le code, ou taper l'adresse dans Safari. Le téléphone y est seul à
+l'écran ; ce que la régie envoie y arrive aussitôt, et ce qu'on fait sur le téléphone s'écrit dans la régie.
+
+- Plein écran : dans Safari, Partager puis « Sur l'écran d'accueil ».
+- Au premier lancement, macOS peut demander si Python accepte les connexions entrantes : répondre « Autoriser ».
+- Si l'iPhone n'ouvre rien : certains réseaux (invités, écoles, hôtels) empêchent les appareils de se voir.
+  Partager la connexion de l'iPhone et y relier l'ordinateur suffit.
+- L'écran de l'iPhone se met en veille comme d'habitude : pour un long essai, Réglages, Luminosité et affichage,
+  Verrouillage automatique, « Jamais ».
+- Rien ne sort du réseau de la maison et rien n'est réellement envoyé : tout reste simulé.
+- Un autre port : `python3 serveur.py 8080`. Python 3.8 ou plus récent, sans rien installer.
+
 ## Ce que le téléphone comprend seul
 
 Deux rangées de la régie le montrent en un geste.
@@ -60,4 +79,6 @@ Ce dépôt est servi par GitHub Pages : ce qui est poussé sur la branche `main`
 - `index.html`, `style.css` : la page.
 - `world.js` : son monde (contacts, messages passés, agenda, messages prêts). C'est là qu'on change les textes.
 - `phone.js` : le téléphone. `control.js` : la régie.
+- `serveur.py` : l'essai en conditions réelles. `link.js` : le téléphone qui obéit à une régie distante.
+  `regie.html`, `remote.js` : cette régie. `qr.js` : le code à viser (qrcode-generator, licence MIT).
 - `img/`, `sounds/`, `fonts/` : portraits et photos, voix et musique, polices.
