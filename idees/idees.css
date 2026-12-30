@@ -249,3 +249,21 @@ mark { background: #ffe7a6; color: inherit; border-radius: 4px; padding: 0 3px; 
 .rm .now { background: var(--card); }
 .quote { font: 400 italic 20px/1.3 var(--serif); }
 .foot { flex: none; display: flex; padding: 0 16px 22px; }
+
+/* --- fourth round ---------------------------------------------------------------------------------- */
+.ctx { display: flex; gap: 9px; align-items: flex-start; max-width: 94%; margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: var(--warm); box-shadow: 0 0 0 1.5px var(--gold); font-size: 16.5px; line-height: 1.3; }
+.ctx .i { width: 19px; height: 19px; margin-top: 1px; color: #8a6410; }
+.for { display: flex; align-items: center; gap: 12px; margin: 16px 4px 0; }
+.for div > span { display: block; font-size: 15px; color: var(--soft); }
+.for b { font: 600 26px/1.05 var(--serif); }
+.cover { width: 100%; height: 170px; object-fit: cover; border-radius: 16px; }
+.prog { width: 100%; height: 6px; border-radius: 3px; background: var(--sand); }
+.prog i { display: block; width: 34%; height: 100%; border-radius: 3px; background: var(--ink); }
+.card.line.paper { align-items: flex-start; margin-bottom: 9px; }
+.paper b { display: block; font: 600 19px/1.15 var(--serif); }
+.paper .soft { display: block; margin-top: 2px; }
+.v { display: inline-block; margin-top: 6px; padding: 3px 9px; border-radius: 8px; background: var(--sand); font-size: 13.5px; font-weight: 700; }
+.v.do { background: var(--warm); box-shadow: 0 0 0 1.5px var(--gold); }
+.event { flex: none; padding: 26px 22px 2px; }
+.event .lead { font-size: 14px; }
+.event .title { font-size: 27px; margin-top: 4px; }
