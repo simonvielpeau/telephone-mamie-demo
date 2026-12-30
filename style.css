@@ -85,7 +85,7 @@ h1 { font: 600 28px/1.08 var(--serif); letter-spacing: -.01em; }
 /* --- her home: the time, her diary, who wrote, her people ------------------------------------------ */
 #home { z-index: 1; }
 #home .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding-bottom: 8px; }
-.clock { font: 600 46px/1 var(--serif); letter-spacing: -.02em; }
+.clock { font: 600 46px/1 var(--serif); letter-spacing: .05em; font-variant-numeric: lining-nums tabular-nums; } /* digits apart, each as wide as the others */
 .date { text-align: right; font-size: 15px; line-height: 1.2; color: var(--body); }
 .date b { display: block; font-size: 16px; color: var(--ink); text-transform: capitalize; }
 .diary-card { display: flex; width: 100%; align-items: center; gap: 12px; background: var(--card); border-radius: 20px; padding: 11px 12px; box-shadow: var(--shadow); margin-bottom: 10px; }
