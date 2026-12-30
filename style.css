@@ -35,6 +35,8 @@ body.docked #strip, body.bare #strip { display: none; }
 #stage { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
 #frame { position: relative; flex: none; width: calc(390px * var(--k)); height: calc(844px * var(--k)); }
 #phone { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(var(--k)); transform-origin: 0 0; overflow: hidden; border-radius: 46px; box-shadow: 0 0 0 10px #0d0a08, 0 0 0 12px #3a3128, 0 30px 80px rgb(0 0 0 / .5); background: linear-gradient(170deg, var(--paper), var(--paper-2)); user-select: none; -webkit-user-select: none; }
+body:not(.full) #phone { --sat: 22px; --sab: 10px; } /* inside the drawn telephone, nothing comes near its rounded corners */
+body:not(.full) #phone .top { padding-left: 22px; padding-right: 22px; }
 body.full #stage { align-items: stretch; justify-content: stretch; }
 body.full #frame { flex: 1 1 0; width: auto; height: auto; min-width: 0; }
 body.full #phone { width: 100%; height: 100%; transform: none; border-radius: 0; box-shadow: none; --sab: env(safe-area-inset-bottom, 0px); }
